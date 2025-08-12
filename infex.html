@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="de" data-bs-theme="light">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>Sport Tracker – Bootstrap (Extended v4.1, mobile)</title>
+  <link href="bootstrap-5.3.7-dist/css/bootstrap.css" rel="stylesheet">
+  <style>
+    :root {
+      --gear-size: 42px;
+    }
+
+    body {
+      background: var(--bs-body-bg);
+    }
+
+    #secretSettingsBtn {
+      position: fixed;
+      right: 18px;
+      bottom: 84px;
+      width: var(--gear-size);
+      height: var(--gear-size);
+      border: none;
+      border-radius: 50%;
+      background: var(--bs-body-bg);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, .12);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      opacity: .75;
+      transition: transform .2s ease, opacity .2s ease;
+      z-index: 1030;
+    }
+
+    #secretSettingsBtn:hover {
+      opacity: 1;
+      transform: rotate(10deg) scale(1.03);
+    }
+
+    #secretSettingsBtn::before {
+      content: "⚙️";
+      font-size: 18px;
+    }
+
+    .card-progress {
+      height: .6rem;
+    }
+
+    .count-display,
+    .progress-target-label {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kbd {
+      background: var(--bs-dark);
+      color: #fff;
+      border-radius: .375rem;
+      padding: .05rem .35rem;
+      font-size: .8rem;
+    }
+
+    .card.selected {
+      outline: 2px solid var(--bs-primary);
+      outline-offset: 2px;
+    }
+
+    .note {
+      white-space: pre-wrap;
+    }
+
+    .draggable {
+      cursor: grab;
+    }
+
+    .drag-ghost {
+      opacity: .4;
+    }
+
+    .drag-over {
+      outline: 2px dashed var(--bs-primary);
+      outline-offset: 2px;
+    }
+
+    .sparkline {
+      width: 100%;
+      height: 36px;
+      display: block;
+    }
+
+    .toolbar-sticky {
+      position: sticky;
+      top: 0;
+      z-index: 1020;
+    }
+
+    #weeklyChart {
+      width: 100%;
+      height: 220px;
+      display: block;
+    }
+
+    .toast-container {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      z-index: 1080;
+    }
+
+    @media (max-width: 576px) {
+      :root {
+        --gear-size: 48px;
+      }
+
+      body {
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .navbar .container {
+        gap: .5rem;
+      }
+
+      .navbar .btn-group.btn-group-sm,
+      .navbar .btn,
+      .navbar .badge {
+        font-size: .9rem;
+      }
+
+      #searchInput {
+        display: none !important;
+      }
+
+      #exerciseGrid>div {
+        width: 100%;
+      }
+
+      .card .btn {
+        padding: .75rem 1rem;
+      }
+
+      .card .btn-group {
+        flex-wrap: wrap;
+        gap: .5rem;
+      }
+
+      .card .btn-group>.btn {
+        flex: 1 1 30%;
+        min-width: 110px;
+      }
+
+      .sparkline {
+        height: 28px;
+      }
+
+      input[type="number"],
+      .form-control.form-control-sm {
+        font-size: 16px;
+      }
+
+      .mobile-actionbar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1040;
+        background: var(--bs-body-bg);
+        border-top: 1px solid var(--bs-border-color);
+        padding: .5rem env(safe-area-inset-bottom) .75rem;
+        box-shadow: 0 -6px 18px rgba(0, 0, 0, .06);
+      }
+
+      .mobile-actionbar .btn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body class="p-3 pb-5 bg-body text-body">
+  <nav class="navbar navbar-expand-lg bg-body-tertiary shadow-sm toolbar-sticky">
+    <div class="container">
+      <a class="navbar-brand fw-semibold" href="#">🏋️ Sport Tracker</a>
+      <div class="d-none d-lg-flex align-items-center gap-2 flex-grow-1 ms-3">
+        <input id="searchInput" class="form-control form-control-sm" placeholder="Suchen/filtern … (Name enthält)" />
+      </div>
+      <div class="ms-auto d-none d-lg-flex align-items-center gap-2 flex-wrap">
+          <button id="secretSettingsBtn" type="button" title="Einstellungen (G)"></button>
+
+        <span id="totalsBadge" class="badge text-bg-primary" title="Summe der Wiederholungen (inkl. Sets)">Σ 0</span>
+        <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal"
+          data-bs-target="#statsModal">Statistik</button>
+        <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal"
+          data-bs-target="#templatesModal">Vorlagen</button>
+        <button class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addExerciseModal">Übung
+          hinzufügen</button>
+        <div class="btn-group btn-group-sm" role="group">
+          <button id="exportBtn" class="btn btn-outline-secondary">Export JSON</button>
+          <button id="exportCsvBtn" class="btn btn-outline-secondary">Export CSV</button>
+          <button id="exportLogsCsvBtn" class="btn btn-outline-secondary" title="Trainingsprotokolle CSV">Logs
+            CSV</button>
+          <button id="exportLogsJsonBtn" class="btn btn-outline-secondary" title="Trainingsprotokolle JSON">Logs
+            JSON</button>
+        </div>
+        <label class="btn btn-outline-secondary btn-sm mb-0">Import <input id="importInput" type="file"
+            accept="application/json" hidden></label>
+        <button id="themeToggle" class="btn btn-outline-secondary btn-sm" title="Hell/Dunkel umschalten (T)">🌓</button>
+        <button id="helpBtn" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#helpModal"
+          title="Tastaturkürzel & Hilfe">?</button>
+      </div>
+      <div class="d-lg-none ms-auto">
+        <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvasNavbar"
+          aria-controls="offcanvasNavbar">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+      </div>
+    </div>
+  </nav>
+  <nav class="navbar navbar-light bg-light d-lg-none">
+    <div class="container-fluid">
+      <div class="offcanvas offcanvas-start" tabindex="-1" id="offcanvasNavbar" aria-labelledby="offcanvasNavbarLabel"
+        style="background: white;">
+        <div class="offcanvas-header">
+          <h5 class="offcanvas-title" id="offcanvasNavbarLabel">Menü</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+        <div class="offcanvas-body">
+          <ul class="navbar-nav justify-content-end flex-grow-1 pe-3">
+            <li class="mb-2"><span id="totalsBadge_m" class="badge text-bg-primary">Σ 0</span></li>
+            <li class="mb-2"><button class="btn btn-outline-secondary w-100" data-bs-toggle="modal"
+                data-bs-target="#statsModal">Statistik</button></li>
+            <li class="mb-2"><button class="btn btn-outline-secondary w-100" data-bs-toggle="modal"
+                data-bs-target="#templatesModal">Vorlagen</button></li>
+            <li class="mb-2"><button class="btn btn-outline-primary w-100" data-bs-toggle="modal"
+                data-bs-target="#addExerciseModal">Übung hinzufügen</button></li>
+            <li class="mb-2"><button id="exportBtn_m" class="btn btn-outline-secondary w-100">Export JSON</button></li>
+            <li class="mb-2"><button id="exportCsvBtn_m" class="btn btn-outline-secondary w-100">Export CSV</button>
+            </li>
+            <li class="mb-2"><button id="exportLogsCsvBtn_m" class="btn btn-outline-secondary w-100"
+                title="Trainingsprotokolle CSV">Logs CSV</button></li>
+            <li class="mb-2"><button id="exportLogsJsonBtn_m" class="btn btn-outline-secondary w-100"
+                title="Trainingsprotokolle JSON">Logs JSON</button></li>
+            <li class="mb-2"><label class="btn btn-outline-secondary w-100 mb-0">Import <input id="importInput_m"
+                  type="file" accept="application/json" hidden></label></li>
+            <li class="mb-2"><button id="themeToggle_m" class="btn btn-outline-secondary w-100">🌓 Theme</button></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </nav>
+  <main class="container py-3">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-3">
+      <div class="d-flex align-items-center gap-3 flex-wrap">
+        <div class="h5 mb-0">Session: <span id="sessionTime" class="fw-semibold">00:00:00</span></div>
+        <div class="btn-group">
+          <button id="sessionStart" class="btn btn-success btn-sm">Start</button>
+          <button id="sessionPause" class="btn btn-warning btn-sm">Pause</button>
+          <button id="sessionReset" class="btn btn-outline-danger btn-sm">Reset</button>
+          <button id="finishSession" class="btn btn-outline-primary btn-sm"
+            title="Session als Training protokollieren (F)">Abschließen</button>
+        </div>
+      </div>
+      <div class="d-none d-md-flex align-items-center gap-2 flex-wrap">
+        <div class="d-flex align-items-center gap-2">
+          <label for="autoInterval" class="form-label mb-0 me-1">Auto-Intervall (ms)</label>
+          <input id="autoInterval" type="number" class="form-control form-control-sm" style="width:110px" min="20"
+            step="10" value="100" inputmode="numeric" pattern="[0-9]*">
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <label for="restSeconds" class="form-label mb-0 me-1">Pausentimer (s)</label>
+          <input id="restSeconds" type="number" class="form-control form-control-sm" style="width:90px" min="5" step="5"
+            value="60" inputmode="numeric" pattern="[0-9]*">
+          <button id="restStart" class="btn btn-outline-secondary btn-sm">Start</button>
+          <span id="restDisplay" class="text-secondary small ms-1">—</span>
+        </div>
+        <button id="openLogs" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal"
+          data-bs-target="#logsModal">Logs</button>
+      </div>
+    </div>
+    <div class="alert alert-info d-none d-md-flex align-items-center gap-3" role="alert">
+      <div>
+        ⌨️ Shortcuts: <span class="kbd">←</span>/<span class="kbd">→</span>, <span class="kbd">+</span>/<span
+          class="kbd">−</span>, <span class="kbd">E</span>, <span class="kbd">D</span>, <span class="kbd">A</span>,
+        <span class="kbd">R</span>, <span class="kbd">F</span>, <span class="kbd">G</span>, <span class="kbd">/</span>,
+        <span class="kbd">T</span>
+      </div>
+    </div>
+    <div id="exerciseGrid" class="row g-3"></div>
+  </main>
+  <div class="mobile-actionbar d-lg-none">
+    <div class="container">
+      <div class="row g-2">
+        <div class="col-4"><button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addExerciseModal">+
+            Übung</button></div>
+        <div class="col-4"><button id="mobileFinish" class="btn btn-outline-primary">Abschließen</button></div>
+        <div class="col-4"><button id="mobileStats" class="btn btn-outline-secondary" data-bs-toggle="modal"
+            data-bs-target="#statsModal">Statistik</button></div>
+        <div class="col-6 mt-2"><button id="mobileRest" class="btn btn-outline-secondary">Pausentimer</button></div>
+        <div class="col-6 mt-2"><button id="mobileTheme" class="btn btn-outline-secondary">🌓 Theme</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="modal fade" id="addExerciseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <form id="exerciseForm" class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="exerciseModalTitle">Übung hinzufügen</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="editId">
+          <div class="mb-3">
+            <label for="exerciseName" class="form-label">Name der Übung</label>
+            <input id="exerciseName" class="form-control" placeholder="z. B. Liegestütze" required>
+          </div>
+          <div class="mb-3">
+            <label for="startValue" class="form-label">Startwert (optional)</label>
+            <input id="startValue" type="number" min="0" class="form-control" placeholder="z. B. 0" inputmode="numeric"
+              pattern="[0-9]*">
+          </div>
+          <div class="mb-3">
+            <label for="targetReps" class="form-label">Ziel-Wiederholungen (optional)</label>
+            <input id="targetReps" type="number" min="1" class="form-control" placeholder="z. B. 20" inputmode="numeric"
+              pattern="[0-9]*">
+          </div>
+          <div class="mb-3">
+            <label for="exerciseNote" class="form-label">Notiz (optional)</label>
+            <textarea id="exerciseNote" class="form-control" rows="2"
+              placeholder="Hinweise, Sätze, Gewicht …"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal" type="button">Abbrechen</button>
+          <button class="btn btn-primary" type="submit">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div class="modal fade" id="settingsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Einstellungen</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label" for="globalAutoInterval">Globales Auto-Intervall (ms)</label>
+            <input id="globalAutoInterval" type="number" min="20" step="10" class="form-control" value="100"
+              inputmode="numeric" pattern="[0-9]*">
+          </div>
+          <div class="mb-3 form-check">
+            <input class="form-check-input" type="checkbox" id="soundOn">
+            <label class="form-check-label" for="soundOn">Sound bei +1</label>
+          </div>
+          <div class="mb-3 form-check">
+            <input class="form-check-input" type="checkbox" id="confirmOnLeave">
+            <label class="form-check-label" for="confirmOnLeave">Warnen, wenn Auto-Timer aktiv sind</label>
+          </div>
+          <div class="mb-3 form-check">
+            <input class="form-check-input" type="checkbox" id="notifyOnRest">
+            <label class="form-check-label" for="notifyOnRest">Desktop-Benachrichtigung, wenn Pause vorbei</label>
+          </div>
+          <div class="mb-3 form-check">
+            <input class="form-check-input" type="checkbox" id="autoRestAfterSet">
+            <label class="form-check-label" for="autoRestAfterSet">Pausentimer automatisch nach Set starten</label>
+          </div>
+          <div class="form-text">Tipp: Du kannst pro Übung auch über die Eingabe in der Karte das Intervall anpassen.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" id="applyGlobal">Übernehmen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal fade" id="helpModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Hilfe & Shortcuts</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+        </div>
+        <div class="modal-body">
+          <ul>
+            <li><strong>Pfeile links/rechts</strong>: Karte auswählen</li>
+            <li><strong>+</strong>/<strong>-</strong>: Zählen</li>
+            <li><strong>E</strong>: Übung bearbeiten</li>
+            <li><strong>D</strong>: Übung duplizieren</li>
+            <li><strong>A</strong>: Auto an/aus</li>
+            <li><strong>R</strong>: Zähler zurücksetzen</li>
+            <li><strong>F</strong>: Session abschließen</li>
+            <li><strong>G</strong>: Einstellungen öffnen</li>
+            <li><strong>/</strong>: Suche fokussieren</li>
+            <li><strong>T</strong>: Theme (hell/dunkel) umschalten</li>
+          </ul>
+          <p class="mb-0">Per Drag & Drop lassen sich Karten neu anordnen.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal fade" id="logsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Trainingsprotokolle</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+        </div>
+        <div class="modal-body">
+          <div class="table-responsive">
+            <table class="table table-sm align-middle" id="logsTable">
+              <thead>
+                <tr>
+                  <th>Datum</th>
+                  <th>Dauer</th>
+                  <th>Übungen (Summe)</th>
+                  <th>Details</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline-danger btn-sm" id="clearLogs">Alle Logs löschen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal fade" id="statsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Wochenstatistik</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+        </div>
+        <div class="modal-body">
+          <canvas id="weeklyChart" aria-hidden="true"></canvas>
+          <div class="table-responsive mt-3">
+            <table class="table table-sm" id="weeklyTable">
+              <thead>
+                <tr>
+                  <th>Tag</th>
+                  <th>Summe</th>
+                  <th>Top-Übung</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal fade" id="templatesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Vorlagen</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+        </div>
+        <div class="modal-body">
+          <div class="d-flex gap-2 mb-2">
+            <input id="tmplName" class="form-control" placeholder="Vorlagenname (z. B. Ganzkörper)">
+            <button id="saveTemplate" class="btn btn-outline-primary">Aktuelle Liste speichern</button>
+          </div>
+          <div id="templateList" class="list-group small"></div>
+        </div>
+        <div class="modal-footer">
+          <button id="clearTemplates" class="btn btn-outline-danger btn-sm">Alle Vorlagen löschen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="toast-container">
+    <div id="mainToast" class="toast align-items-center" role="status" aria-live="polite" aria-atomic="true">
+      <div class="d-flex">
+        <div class="toast-body"></div>
+        <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+    </div>
+  </div>
+  <script src="bootstrap-5.3.7-dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script>
+    const STORAGE_KEY = 'sport-tracker-v4';
+    const TEMPLATE_KEY = 'sport-tracker-templates';
+    const DEFAULTS = { exercises: [], autoInterval: 100, sessionSeconds: 0, sound: false, notifyOnRest: false, autoRestAfterSet: false, confirmOnLeave: true, theme: 'light', rest: { seconds: 60, running: false, endsAt: 0 }, logs: [] };
+    let state = loadState() || structuredClone(DEFAULTS);
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); updateTotalsBadge(); updateTotalsBadgeMobile(); }
+    function loadState() { try { const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('sport-tracker-v3') || localStorage.getItem('sport-tracker-v2'); if (!raw) return null; const data = JSON.parse(raw); const merged = { ...structuredClone(DEFAULTS), ...data }; merged.exercises = Array.isArray(merged.exercises) ? merged.exercises.map(sanitizeExercise) : []; if (!merged.rest || typeof merged.rest !== 'object') merged.rest = structuredClone(DEFAULTS.rest); merged.logs = Array.isArray(merged.logs) ? merged.logs : []; return merged; } catch { return null; } }
+    function sanitizeExercise(x) { const ex = Object(x) === x ? { ...x } : {}; ex.id = ex.id || uid(); ex.name = String(ex.name ?? '').trim() || 'Unbenannt'; ex.count = Number.isFinite(Number(ex.count)) ? Math.max(0, Number(ex.count)) : 0; ex.target = (ex.target === null || ex.target === undefined) ? null : Math.max(1, Number(ex.target) || 1); ex.sets = Array.isArray(ex.sets) ? ex.sets.map(n => Math.max(0, Number(n) || 0)) : []; ex.auto = !!ex.auto; ex.autoId = null; ex.note = String(ex.note || ''); ex.history = Array.isArray(ex.history) ? ex.history : []; ex.lastUpdated = Number(ex.lastUpdated) || Date.now(); ex.autoMs = Math.max(20, Number(ex.autoMs) || state?.autoInterval || 100); ex.bestSet = Math.max(0, Number(ex.bestSet) || 0); return ex; }
+    const $ = sel => document.querySelector(sel);
+    const fmt2 = n => String(n).padStart(2, '0');
+    const uid = () => (crypto?.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)));
+    function formatHMS(total) { total = Math.max(0, total | 0); const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60; return `${fmt2(h)}:${fmt2(m)}:${fmt2(s)}`; }
+    const beep = () => { try { new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABYAAAABAAgAZGF0YQAAAAA=').play().catch(() => { }); } catch { } };
+    const nowStr = ts => new Date(ts).toLocaleString();
+    function applyTheme(t) { document.documentElement.setAttribute('data-bs-theme', t === 'dark' ? 'dark' : 'light'); }
+    function showToast(msg) { const el = $('#mainToast'); el.querySelector('.toast-body').textContent = msg; new bootstrap.Toast(el, { delay: 2500 }).show(); }
+    async function ensureNotif() { if (!state.notifyOnRest) return; if (!('Notification' in window)) return; if (Notification.permission === 'granted') return; try { await Notification.requestPermission(); } catch { } }
+    let sessionTimerId = null;
+    const sessionTimeEl = $('#sessionTime');
+    const sessionStartBtn = $('#sessionStart');
+    const sessionPauseBtn = $('#sessionPause');
+    const sessionResetBtn = $('#sessionReset');
+    function renderSession() { sessionTimeEl.textContent = formatHMS(state.sessionSeconds | 0); }
+    sessionStartBtn.addEventListener('click', () => { if (sessionTimerId) return; sessionTimerId = setInterval(() => { state.sessionSeconds++; renderSession(); saveState(); }, 1000); });
+    sessionPauseBtn.addEventListener('click', () => { clearInterval(sessionTimerId); sessionTimerId = null; });
+    sessionResetBtn.addEventListener('click', () => { state.sessionSeconds = 0; renderSession(); saveState(); });
+    const grid = document.getElementById('exerciseGrid');
+    const autoIntervalInput = document.getElementById('autoInterval');
+    const secretBtn = document.getElementById('secretSettingsBtn');
+    const settingsModal = new bootstrap.Modal(document.getElementById('settingsModal'));
+    const globalAutoInterval = document.getElementById('globalAutoInterval');
+    const applyGlobalBtn = document.getElementById('applyGlobal');
+    const importInput = document.getElementById('importInput');
+    const importInput_m = document.getElementById('importInput_m');
+    const searchInput = document.getElementById('searchInput');
+    const soundOn = document.getElementById('soundOn');
+    const notifyOnRest = document.getElementById('notifyOnRest');
+    const autoRestAfterSet = document.getElementById('autoRestAfterSet');
+    const themeToggle = document.getElementById('themeToggle');
+    const themeToggle_m = document.getElementById('themeToggle_m');
+    const totalsBadge = document.getElementById('totalsBadge');
+    const totalsBadge_m = document.getElementById('totalsBadge_m');
+    const confirmOnLeave = document.getElementById('confirmOnLeave');
+    const restSecondsInput = document.getElementById('restSeconds');
+    const restStartBtn = document.getElementById('restStart');
+    const restDisplay = document.getElementById('restDisplay');
+    let restHandle = null;
+    const finishSessionBtn = document.getElementById('finishSession');
+    const logsModalEl = document.getElementById('logsModal');
+    const logsModal = new bootstrap.Modal(logsModalEl);
+    const logsTableBody = document.querySelector('#logsTable tbody');
+    const clearLogsBtn = document.getElementById('clearLogs');
+    const statsModalEl = document.getElementById('statsModal');
+    const weeklyChartEl = document.getElementById('weeklyChart');
+    const weeklyTableBody = document.querySelector('#weeklyTable tbody');
+    const templatesModalEl = document.getElementById('templatesModal');
+    const saveTemplateBtn = document.getElementById('saveTemplate');
+    const clearTemplatesBtn = document.getElementById('clearTemplates');
+    const tmplNameInput = document.getElementById('tmplName');
+    const templateList = document.getElementById('templateList');
+    const mobileFinish = document.getElementById('mobileFinish');
+    const mobileStats = document.getElementById('mobileStats');
+    const mobileRest = document.getElementById('mobileRest');
+    const mobileTheme = document.getElementById('mobileTheme');
+    function updateTotalsBadge() { const total = state.exercises.reduce((s, ex) => s + (ex.count || 0) + (ex.sets || []).reduce((a, b) => a + b, 0), 0); totalsBadge.textContent = `Σ ${total}`; }
+    function updateTotalsBadgeMobile() { if (!totalsBadge_m) return; const total = state.exercises.reduce((s, ex) => s + (ex.count || 0) + (ex.sets || []).reduce((a, b) => a + b, 0), 0); totalsBadge_m.textContent = `Σ ${total}`; }
+    function sendRestNotification() { if (!state.notifyOnRest) return; if (!('Notification' in window)) return; try { new Notification('Pausentimer', { body: 'Deine Pause ist vorbei. Weiter geht\'s! 💪' }); } catch { } }
+    function updateRest() { if (!state.rest.running) { restDisplay.textContent = '—'; return; } const remainingMs = Math.max(0, state.rest.endsAt - Date.now()); restDisplay.textContent = formatHMS(Math.ceil(remainingMs / 1000)); if (remainingMs <= 0) { clearInterval(restHandle); restHandle = null; state.rest.running = false; restDisplay.textContent = 'Fertig!'; if (state.sound) beep(); sendRestNotification(); } }
+    restStartBtn.addEventListener('click', async () => { state.rest.seconds = Math.max(5, parseInt(restSecondsInput.value, 10) || state.rest.seconds || 60); state.rest.running = true; state.rest.endsAt = Date.now() + state.rest.seconds * 1000; await ensureNotif(); updateRest(); clearInterval(restHandle); restHandle = setInterval(updateRest, 250); });
+    restSecondsInput.addEventListener('change', () => { state.rest.seconds = Math.max(5, parseInt(restSecondsInput.value, 10) || 60); saveState(); });
+    autoIntervalInput.value = state.autoInterval || 100;
+    restSecondsInput.value = state.rest.seconds || 60;
+    soundOn.checked = !!state.sound;
+    notifyOnRest.checked = !!state.notifyOnRest;
+    autoRestAfterSet.checked = !!state.autoRestAfterSet;
+    confirmOnLeave.checked = !!state.confirmOnLeave;
+    applyTheme(state.theme);
+    secretBtn.addEventListener('click', () => { globalAutoInterval.value = state.autoInterval || 100; soundOn.checked = !!state.sound; notifyOnRest.checked = !!state.notifyOnRest; autoRestAfterSet.checked = !!state.autoRestAfterSet; confirmOnLeave.checked = !!state.confirmOnLeave; settingsModal.show(); });
+    document.addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'g' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); secretBtn.click(); } });
+    applyGlobalBtn.addEventListener('click', async () => {
+      const v = parseInt(globalAutoInterval.value, 10);
+      if (!isNaN(v) && v >= 20) { state.autoInterval = v; autoIntervalInput.value = v; }
+      state.sound = !!soundOn.checked;
+      state.notifyOnRest = !!notifyOnRest.checked;
+      state.autoRestAfterSet = !!autoRestAfterSet.checked;
+      state.confirmOnLeave = !!confirmOnLeave.checked;
+      if (state.notifyOnRest) await ensureNotif();
+      state.exercises.forEach(ex => {
+        ex.autoMs = state.autoInterval;
+        if (ex.auto && ex.autoId) { clearInterval(ex.autoId); ex.autoId = null; }
+        if (ex.auto) ex.autoId = setInterval(() => { ex.count++; pushHistory(ex, +1); ex.lastUpdated = Date.now(); updateCard(ex.id); saveState(); if (state.sound) beep(); }, ex.autoMs);
+      });
+      saveState(); settingsModal.hide();
+    });
+    autoIntervalInput.addEventListener('change', () => { const v = parseInt(autoIntervalInput.value, 10); if (!isNaN(v) && v >= 20) { state.autoInterval = v; saveState(); } });
+    function toggleTheme() { state.theme = (state.theme === 'dark') ? 'light' : 'dark'; applyTheme(state.theme); saveState(); }
+    themeToggle?.addEventListener('click', toggleTheme);
+    themeToggle_m?.addEventListener('click', toggleTheme);
+    document.addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 't' && !e.target.matches('input, textarea')) { e.preventDefault(); toggleTheme(); } });
+    mobileFinish?.addEventListener('click', () => finishSessionBtn.click());
+    mobileStats?.addEventListener('click', () => { });
+    mobileRest?.addEventListener('click', () => restStartBtn.click());
+    mobileTheme?.addEventListener('click', toggleTheme);
+    window.addEventListener('beforeunload', (e) => { if (!state.confirmOnLeave) return; const anyAuto = state.exercises.some(ex => ex.auto); if (anyAuto) { e.preventDefault(); e.returnValue = ''; } });
+    const exerciseForm = document.getElementById('exerciseForm');
+    const exerciseModal = new bootstrap.Modal(document.getElementById('addExerciseModal'));
+    const exerciseModalTitle = document.getElementById('exerciseModalTitle');
+    const editIdInput = document.getElementById('editId');
+    const nameInput = document.getElementById('exerciseName');
+    const startValInput = document.getElementById('startValue');
+    const targetInput = document.getElementById('targetReps');
+    const noteInput = document.getElementById('exerciseNote');
+    document.querySelectorAll('[data-bs-target="#addExerciseModal"]').forEach(btn => btn.addEventListener('click', () => {
+      exerciseModalTitle.textContent = 'Übung hinzufügen';
+      editIdInput.value = ''; nameInput.value = ''; startValInput.value = ''; targetInput.value = ''; noteInput.value = '';
+    }));
+    exerciseForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = editIdInput.value.trim();
+      const name = String(nameInput.value || '').trim();
+      const startVal = startValInput.value === '' ? 0 : Math.max(0, parseInt(startValInput.value, 10) || 0);
+      const target = targetInput.value === '' ? null : Math.max(1, parseInt(targetInput.value, 10) || 1);
+      const note = String(noteInput.value || '');
+      if (!name) { alert('Bitte Namen eingeben.'); return; }
+      if (id) { const ex = state.exercises.find(x => x.id === id); if (ex) { ex.name = name || 'Unbenannt'; ex.count = startVal; ex.target = target; ex.note = note; ex.lastUpdated = Date.now(); } }
+      else { state.exercises.push(sanitizeExercise({ id: uid(), name, count: startVal, target, sets: [], auto: false, autoId: null, note })); }
+      saveState(); render(); exerciseModal.hide();
+    });
+    function removeExercise(id) { const ex = state.exercises.find(x => x.id === id); if (ex && ex.autoId) { clearInterval(ex.autoId); ex.autoId = null; ex.auto = false; } state.exercises = state.exercises.filter(x => x.id !== id); saveState(); render(); }
+    function duplicateExercise(ex) { const copy = sanitizeExercise({ ...ex, id: uid(), name: ex.name + ' (Kopie)', count: 0, sets: [], history: [] }); const idx = state.exercises.findIndex(e => e.id === ex.id); state.exercises.splice(idx + 1, 0, copy); saveState(); render(); }
+    function setCount(ex, value) { ex.count = Math.max(0, parseInt(value, 10) || 0); }
+    function pushHistory(ex, delta) { ex.history = ex.history || []; ex.history.push({ ts: Date.now(), delta }); if (ex.history.length > 500) ex.history.shift(); }
+    function toggleAuto(ex, btn, intervalInput) {
+      if (!ex.auto) { const ms = Math.max(20, parseInt(intervalInput.value || state.autoInterval, 10) || state.autoInterval); ex.autoMs = ms; ex.autoId = setInterval(() => { ex.count++; pushHistory(ex, +1); ex.lastUpdated = Date.now(); updateCard(ex.id); saveState(); if (state.sound) beep(); }, ms); ex.auto = true; btn.classList.remove('btn-success'); btn.classList.add('btn-warning'); btn.textContent = 'Auto Stop'; }
+      else { clearInterval(ex.autoId); ex.autoId = null; ex.auto = false; btn.classList.remove('btn-warning'); btn.classList.add('btn-success'); btn.textContent = 'Auto Start'; }
+    }
+    function addSet(ex) { if (ex.count > 0) { ex.sets.push(ex.count); if (ex.count > ex.bestSet) { ex.bestSet = ex.count; showToast(`Neue Bestleistung bei "${ex.name}": ${ex.bestSet}`); } ex.count = 0; } }
+    function drawSparkline(canvas, ex) { if (!canvas) return; const ctx = canvas.getContext('2d'); const w = canvas.clientWidth, h = canvas.clientHeight; canvas.width = w; canvas.height = h; ctx.clearRect(0, 0, w, h); const now = Date.now(); const windowMs = 30 * 60 * 1000; const points = []; let acc = 0; const history = (ex.history || []).filter(e => now - e.ts <= windowMs); const steps = 30; const stepMs = windowMs / steps; let t0 = now - windowMs; for (let i = 0; i <= steps; i++) { const t1 = t0 + stepMs; acc += history.filter(e => e.ts >= t0 && e.ts < t1).reduce((s, e) => s + e.delta, 0); points.push(acc); t0 = t1; } if (points.every(v => v === points[0])) { ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--bs-secondary'); ctx.fillRect(0, h - 2, w, 2); return; } const min = Math.min(...points), max = Math.max(...points); const scale = v => h - ((v - min) / Math.max(1, (max - min))) * (h - 4) - 2; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue('--bs-primary'); ctx.beginPath(); points.forEach((v, i) => { const x = (i / (points.length - 1)) * w; const y = scale(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }); ctx.stroke(); }
+    function updateCard(id) { const ex = state.exercises.find(x => x.id === id); const card = document.querySelector(`[data-ex="${id}"]`); if (!ex || !card) return; card.querySelector('.rep-display').textContent = ex.count; const progress = card.querySelector('.progress-bar'); if (progress) { const target = ex.target || 0; const val = target ? Math.min(100, Math.round((ex.count / target) * 100)) : 0; progress.style.width = `${val}%`; progress.setAttribute('aria-valuenow', String(val)); progress.textContent = target ? `${val}%` : ''; progress.className = 'progress-bar ' + (val >= 100 ? 'bg-success' : val >= 66 ? 'bg-primary' : val >= 33 ? 'bg-info' : 'bg-secondary'); } const setsWrap = card.querySelector('.sets-wrap'); setsWrap.innerHTML = ''; ex.sets.forEach((s, idx) => { const b = document.createElement('span'); b.className = 'badge text-bg-secondary set-badge me-1 mb-1'; const pr = s === ex.bestSet && s > 0; b.textContent = `Set ${idx + 1}: ${s}${pr ? ' ⚡PR' : ''}`; setsWrap.appendChild(b); }); const last = card.querySelector('.last-updated'); if (last) last.textContent = ex.lastUpdated ? `zuletzt: ${nowStr(ex.lastUpdated)}` : '—'; const note = card.querySelector('.note'); if (note) note.textContent = ex.note || ''; drawSparkline(card.querySelector('.sparkline'), ex); }
+    function cardTemplate(ex) {
+      return `
+        <div class="card shadow-sm h-100 draggable" data-ex="${ex.id}" draggable="true">
+          <div class="card-body d-flex flex-column">
+            <div class="d-flex align-items-start justify-content-between mb-2">
+              <div class="me-2">
+                <h5 class="card-title mb-0 text-truncate">${ex.name}</h5>
+                <small class="text-secondary last-updated">${ex.lastUpdated ? 'zuletzt: ' + nowStr(ex.lastUpdated) : '—'}</small>
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-outline-secondary btn-sm edit-btn">Bearbeiten</button>
+                <button class="btn btn-outline-secondary btn-sm duplicate-btn" title="Duplizieren">Duplizieren</button>
+                <button class="btn btn-outline-danger btn-sm delete-btn">Löschen</button>
+              </div>
+            </div>
+            ${ex.note ? `<div class=\"small note mb-2\">📝 ${ex.note}</div>` : '<div class=\"small note mb-2 d-none\"></div>'}
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <div class="display-6 rep-display">${ex.count}</div>
+              <div class="text-end small text-muted">${ex.target ? `Ziel: <strong>${ex.target}</strong>` : ''}<div class="small">Bestes Set: <strong>${ex.bestSet || 0}</strong></div></div>
+            </div>
+            <div class="progress mb-2" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar bg-secondary" style="width:0%"></div></div>
+            <canvas class="sparkline mb-2" aria-hidden="true"></canvas>
+            <div class="btn-group mb-2" role="group">
+              <button class="btn btn-primary">+1</button>
+              <button class="btn btn-outline-primary dec1">−1</button>
+              <button class="btn btn-outline-secondary set-btn">Set speichern</button>
+              <button class="btn btn-outline-warning undo-btn" title="Undo">↶</button>
+              <button class="btn btn-outline-danger reset-btn">Reset</button>
+            </div>
+            <div class="d-flex align-items-center gap-2 mb-3">
+              <input type="number" min="0" placeholder="Wert setzen" class="form-control form-control-sm set-value" inputmode="numeric" pattern="[0-9]*">
+              <button class="btn btn-outline-dark btn-sm set-apply">Setzen</button>
+            </div>
+            <div class="d-flex align-items-center justify-content-between">
+              <div class="input-group input-group-sm" style="max-width: 240px;">
+                <span class="input-group-text">Auto (ms)</span>
+                <input type="number" min="20" step="10" class="form-control auto-ms" value="${ex.autoMs ?? state.autoInterval}" inputmode="numeric" pattern="[0-9]*">
+              </div>
+              <div class="btn-group btn-group-sm">
+                <button class="btn ${ex.auto ? 'btn-warning' : 'btn-success'} auto-btn">${ex.auto ? 'Auto Stop' : 'Auto Start'}</button>
+                <button class="btn btn-outline-secondary rest-btn" title="Pausentimer mit globalem Wert starten">Rest</button>
+              </div>
+            </div>
+            <hr class="my-3">
+            <div class="sets-wrap d-flex flex-wrap"></div>
+          </div>
+        </div>`;
+    }
+    function render() {
+      const query = String(searchInput?.value || '').toLowerCase().trim(); grid.innerHTML = ''; const filtered = state.exercises.filter(ex => String(ex.name || '').toLowerCase().includes(query)); filtered.forEach(ex => {
+        const col = document.createElement('div'); col.className = 'col-12 col-md-6 col-lg-4'; col.innerHTML = cardTemplate(ex); grid.appendChild(col); const card = col.querySelector(`[data-ex="${ex.id}"]`); const inc1 = card.querySelector('.btn.btn-primary'); const dec1 = card.querySelector('.dec1'); const reset = card.querySelector('.reset-btn'); const setBtn = card.querySelector('.set-btn'); const setValInput = card.querySelector('.set-value'); const setApply = card.querySelector('.set-apply'); const autoBtn = card.querySelector('.auto-btn'); const autoMs = card.querySelector('.auto-ms'); const editBtn = card.querySelector('.edit-btn'); const dupBtn = card.querySelector('.duplicate-btn'); const delBtn = card.querySelector('.delete-btn'); const undoBtn = card.querySelector('.undo-btn'); const restBtn = card.querySelector('.rest-btn');
+        inc1.addEventListener('click', () => { ex.count++; pushHistory(ex, +1); ex.lastUpdated = Date.now(); updateCard(ex.id); saveState(); if (state.sound) beep(); });
+        dec1.addEventListener('click', () => { ex.count = Math.max(0, ex.count - 1); pushHistory(ex, -1); ex.lastUpdated = Date.now(); updateCard(ex.id); saveState(); });
+        undoBtn.addEventListener('click', () => { const last = (ex.history = ex.history || []).pop(); if (last) { ex.count = Math.max(0, ex.count - last.delta); ex.lastUpdated = Date.now(); updateCard(ex.id); saveState(); } });
+        reset.addEventListener('click', () => { ex.count = 0; ex.lastUpdated = Date.now(); updateCard(ex.id); saveState(); });
+        setBtn.addEventListener('click', () => { addSet(ex); ex.lastUpdated = Date.now(); updateCard(ex.id); saveState(); if (state.autoRestAfterSet) restStartBtn.click(); updateTotalsBadge(); });
+        setApply.addEventListener('click', () => { const v = parseInt(setValInput.value, 10); if (!isNaN(v) && v >= 0) { setCount(ex, v); ex.lastUpdated = Date.now(); updateCard(ex.id); saveState(); setValInput.value = ''; } else alert('Bitte eine gültige positive Zahl eingeben.'); });
+        autoBtn.addEventListener('click', () => { toggleAuto(ex, autoBtn, autoMs); saveState(); });
+        restBtn.addEventListener('click', () => { restStartBtn.click(); });
+        editBtn.addEventListener('click', () => { exerciseModalTitle.textContent = 'Übung bearbeiten'; editIdInput.value = ex.id; nameInput.value = ex.name; startValInput.value = ex.count; targetInput.value = ex.target ?? ''; noteInput.value = ex.note || ''; exerciseModal.show(); });
+        dupBtn.addEventListener('click', () => duplicateExercise(ex));
+        delBtn.addEventListener('click', () => { if (confirm(`„${ex.name}“ wirklich löschen?`)) { removeExercise(ex.id); } });
+        card.addEventListener('dragstart', (ev) => { card.classList.add('drag-ghost'); ev.dataTransfer.setData('text/plain', ex.id); ev.dataTransfer.effectAllowed = 'move'; });
+        card.addEventListener('dragend', () => card.classList.remove('drag-ghost'));
+        card.addEventListener('dragover', (ev) => { ev.preventDefault(); card.classList.add('drag-over'); ev.dataTransfer.dropEffect = 'move'; });
+        card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+        card.addEventListener('drop', (ev) => { ev.preventDefault(); card.classList.remove('drag-over'); const fromId = ev.dataTransfer.getData('text/plain'); const toId = ex.id; if (!fromId || fromId === toId) return; const fromIdx = state.exercises.findIndex(e => e.id === fromId); const toIdx = state.exercises.findIndex(e => e.id === toId); if (fromIdx < 0 || toIdx < 0) return; const [moved] = state.exercises.splice(fromIdx, 1); state.exercises.splice(toIdx, 0, moved); saveState(); render(); });
+        updateCard(ex.id);
+        if (ex.auto) { toggleAuto(ex, autoBtn, autoMs); }
+      }); updateTotalsBadge(); updateTotalsBadgeMobile();
+    }
+    searchInput?.addEventListener('input', render);
+    document.addEventListener('keydown', (e) => { if (e.key === '/' && !e.target.matches('input, textarea')) { e.preventDefault(); searchInput?.focus(); } });
+    function exportJson(filename, obj) { const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
+    const exportBtn = document.getElementById('exportBtn');
+    const exportCsvBtn = document.getElementById('exportCsvBtn');
+    const exportLogsCsvBtn = document.getElementById('exportLogsCsvBtn');
+    const exportLogsJsonBtn = document.getElementById('exportLogsJsonBtn');
+    const exportBtn_m = document.getElementById('exportBtn_m');
+    const exportCsvBtn_m = document.getElementById('exportCsvBtn_m');
+    const exportLogsCsvBtn_m = document.getElementById('exportLogsCsvBtn_m');
+    const exportLogsJsonBtn_m = document.getElementById('exportLogsJsonBtn_m');
+    function bindExportHandlers(btnJson, btnCsv, btnLogsCsv, btnLogsJson) {
+      if (btnJson) btnJson.addEventListener('click', () => { const toSave = { ...state, exercises: state.exercises.map(e => ({ ...e, autoId: null })) }; exportJson(`sport-tracker-${new Date().toISOString().slice(0, 10)}.json`, toSave); });
+      if (btnCsv) btnCsv.addEventListener('click', () => { const rows = [['id', 'name', 'count', 'target', 'autoMs', 'auto', 'note', 'lastUpdated', 'sets', 'bestSet']]; state.exercises.forEach(ex => { rows.push([ex.id, ex.name, ex.count, ex.target ?? '', ex.autoMs ?? state.autoInterval, ex.auto, (ex.note || '').replace(/\n/g, ' '), new Date(ex.lastUpdated).toISOString(), JSON.stringify(ex.sets || []), ex.bestSet || 0]); }); const csv = rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n'); const blob = new Blob([csv], { type: 'text/csv' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `sport-tracker-${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); });
+      if (btnLogsCsv) btnLogsCsv.addEventListener('click', () => { const rows = [['date', 'duration', 'exercise', 'count']]; state.logs.forEach(log => { const date = log.dateISO; const dur = formatHMS(log.duration || 0); const totals = log.totals || {}; Object.entries(totals).forEach(([name, count]) => rows.push([date, dur, name, count])); }); const csv = rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n'); const blob = new Blob([csv], { type: 'text/csv' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `sport-tracker-logs-${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); });
+      if (btnLogsJson) btnLogsJson.addEventListener('click', () => { exportJson(`sport-tracker-logs-${new Date().toISOString().slice(0, 10)}.json`, { logs: state.logs }); });
+    }
+    bindExportHandlers(exportBtn, exportCsvBtn, exportLogsCsvBtn, exportLogsJsonBtn);
+    bindExportHandlers(exportBtn_m, exportCsvBtn_m, exportLogsCsvBtn_m, exportLogsJsonBtn_m);
+    function bindImport(inputEl) { inputEl?.addEventListener('change', async (e) => { const file = e.target.files?.[0]; if (!file) return; try { const text = await file.text(); const data = JSON.parse(text); if (!data || !Array.isArray(data.exercises)) throw new Error('Ungültiges Format: "exercises" fehlt'); state.exercises.forEach(x => { if (x.autoId) { clearInterval(x.autoId); x.autoId = null; x.auto = false; } }); state = { exercises: data.exercises.map(sanitizeExercise), autoInterval: Math.max(20, Number(data.autoInterval) || 100), sessionSeconds: Math.max(0, Number(data.sessionSeconds) || 0), sound: !!data.sound, notifyOnRest: !!data.notifyOnRest, autoRestAfterSet: !!data.autoRestAfterSet, confirmOnLeave: !!data.confirmOnLeave, theme: data.theme === 'dark' ? 'dark' : 'light', rest: data.rest && typeof data.rest === 'object' ? { seconds: Math.max(5, Number(data.rest.seconds) || 60), running: false, endsAt: 0 } : structuredClone(DEFAULTS.rest), logs: Array.isArray(data.logs) ? data.logs : [] }; saveState(); autoIntervalInput.value = state.autoInterval; restSecondsInput.value = state.rest.seconds; soundOn.checked = !!state.sound; notifyOnRest.checked = !!state.notifyOnRest; autoRestAfterSet.checked = !!state.autoRestAfterSet; confirmOnLeave.checked = !!state.confirmOnLeave; applyTheme(state.theme); render(); renderSession(); alert('Import erfolgreich.'); } catch (err) { alert('Import fehlgeschlagen: ' + (err?.message || err)); } finally { e.target.value = ''; } }); }
+    bindImport(importInput); bindImport(importInput_m);
+    function renderLogs() {
+      logsTableBody.innerHTML = ''; const logs = [...state.logs].sort((a, b) => new Date(b.dateISO) - new Date(a.dateISO)); logs.forEach(log => {
+        const tr = document.createElement('tr'); const totalsSum = Object.values(log.totals || {}).reduce((s, n) => s + Number(n || 0), 0); const detailsStr = Object.entries(log.totals || {}).map(([n, c]) => `${n}: ${c}`).join(', '); tr.innerHTML = `
+          <td>${new Date(log.dateISO).toLocaleString()}</td>
+          <td>${formatHMS(log.duration || 0)}</td>
+          <td>${totalsSum}</td>
+          <td class="text-truncate" style="max-width: 420px" title="${detailsStr}">${detailsStr}</td>
+          <td class="text-end"><button class="btn btn-sm btn-outline-danger del-log">Löschen</button></td>`; tr.querySelector('.del-log').addEventListener('click', () => { state.logs = state.logs.filter(x => x.id !== log.id); saveState(); renderLogs(); }); logsTableBody.appendChild(tr);
+      });
+    }
+    clearLogsBtn.addEventListener('click', () => { if (confirm('Wirklich alle Trainingsprotokolle löschen?')) { state.logs = []; saveState(); renderLogs(); } });
+    finishSessionBtn.addEventListener('click', () => { const anyCounts = state.exercises.some(ex => (ex.count || 0) > 0 || (ex.sets || []).length > 0); if (!anyCounts) { alert('Es gibt nichts zu protokollieren.'); return; } const totals = {}; const details = state.exercises.map(ex => ({ id: ex.id, name: ex.name, count: ex.count, sets: [...ex.sets] })); details.forEach(d => { totals[d.name] = (totals[d.name] || 0) + (d.count || 0) + (d.sets || []).reduce((s, n) => s + n, 0); }); const log = { id: uid(), dateISO: new Date().toISOString(), duration: state.sessionSeconds | 0, totals, details }; state.logs.push(log); state.exercises.forEach(ex => { ex.count = 0; ex.sets = []; ex.history = []; }); state.sessionSeconds = 0; renderSession(); saveState(); render(); new bootstrap.Modal(document.getElementById('logsModal')).show(); renderLogs(); });
+    logsModalEl.addEventListener('shown.bs.modal', renderLogs);
+    function lastNDates(n) { const arr = []; const now = new Date(); for (let i = n - 1; i >= 0; i--) { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - i); arr.push(d); } return arr; }
+    function dayKey(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.toISOString(); }
+    function calcWeekly() { const days = lastNDates(7); const byDay = days.map(d => ({ key: dayKey(d), label: d.toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: '2-digit' }), sum: 0, top: ['—', 0] })); state.logs.forEach(log => { const k = dayKey(new Date(log.dateISO)); const idx = byDay.findIndex(x => x.key === k); if (idx < 0) return; const totals = log.totals || {}; let sum = 0; let top = ['—', 0]; Object.entries(totals).forEach(([n, c]) => { const v = Number(c) || 0; sum += v; if (v > top[1]) top = [n, v]; }); byDay[idx].sum += sum; if (byDay[idx].top[1] < top[1]) byDay[idx].top = top; }); return byDay; }
+    function drawWeeklyChart() { const data = calcWeekly(); const c = weeklyChartEl; const ctx = c.getContext('2d'); const w = c.clientWidth, h = c.clientHeight; c.width = w; c.height = h; ctx.clearRect(0, 0, w, h); const pad = 24; const barW = (w - pad * 2) / (data.length * 1.4); const maxVal = Math.max(1, ...data.map(d => d.sum)); ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; data.forEach((d, i) => { const x = pad + i * 1.4 * barW + (0.2 * barW); const bh = Math.round((d.sum / maxVal) * (h - pad * 2)); const y = h - pad - bh; ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--bs-primary'); ctx.fillRect(x, y, barW, bh); ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--bs-body-color'); ctx.fillText(d.label, x + barW / 2, h - pad + 4); }); }
+    function renderWeeklyTable() { const data = calcWeekly(); weeklyTableBody.innerHTML = ''; data.forEach(d => { const tr = document.createElement('tr'); tr.innerHTML = `<td>${d.label}</td><td>${d.sum}</td><td>${d.top[0]} (${d.top[1]})</td>`; weeklyTableBody.appendChild(tr); }); }
+    statsModalEl.addEventListener('shown.bs.modal', () => { drawWeeklyChart(); renderWeeklyTable(); });
+    function loadTemplates() { try { return JSON.parse(localStorage.getItem(TEMPLATE_KEY) || '[]'); } catch { return []; } }
+    function saveTemplates(arr) { localStorage.setItem(TEMPLATE_KEY, JSON.stringify(arr)); }
+    function renderTemplates() { templateList.innerHTML = ''; const arr = loadTemplates(); if (arr.length === 0) { templateList.innerHTML = '<div class="text-secondary">Keine Vorlagen gespeichert.</div>'; return; } arr.forEach((t, idx) => { const item = document.createElement('div'); item.className = 'list-group-item d-flex align-items-center justify-content-between'; item.innerHTML = `<div><strong>${t.name}</strong> <span class="text-secondary">(${t.items.length} Übungen)</span></div><div class="btn-group btn-group-sm"><button class="btn btn-outline-primary" data-idx="${idx}">Laden</button><button class="btn btn-outline-danger" data-del="${idx}">Löschen</button></div>`; item.querySelector('[data-idx]').addEventListener('click', (ev) => { const i = Number(ev.target.getAttribute('data-idx')); const tmpl = loadTemplates()[i]; if (!tmpl) return; state.exercises = tmpl.items.map(sanitizeExercise); saveState(); render(); showToast(`Vorlage „${tmpl.name}“ geladen`); }); item.querySelector('[data-del]').addEventListener('click', (ev) => { const i = Number(ev.target.getAttribute('data-del')); const all = loadTemplates(); all.splice(i, 1); saveTemplates(all); renderTemplates(); }); templateList.appendChild(item); }); }
+    saveTemplateBtn.addEventListener('click', () => { const name = String(tmplNameInput.value || '').trim() || `Vorlage ${new Date().toLocaleDateString()}`; const items = state.exercises.map(e => ({ name: e.name, target: e.target, note: e.note })); const arr = loadTemplates(); arr.push({ name, items }); saveTemplates(arr); tmplNameInput.value = ''; renderTemplates(); showToast('Vorlage gespeichert'); });
+    clearTemplatesBtn.addEventListener('click', () => { if (confirm('Alle Vorlagen löschen?')) { saveTemplates([]); renderTemplates(); } });
+    templatesModalEl.addEventListener('shown.bs.modal', renderTemplates);
+    let selectedIndex = 0;
+    document.addEventListener('keydown', (e) => { const activeInForm = document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA'); if (activeInForm) return; if (['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); const dir = e.key === 'ArrowLeft' ? -1 : 1; const list = state.exercises; selectedIndex = Math.min(list.length - 1, Math.max(0, selectedIndex + dir)); document.querySelectorAll('#exerciseGrid .card').forEach((c, i) => c.classList.toggle('selected', i === selectedIndex)); return; } const ex = state.exercises[selectedIndex]; if (!ex) return; if (e.key === '+') { e.preventDefault(); ex.count++; pushHistory(ex, +1); ex.lastUpdated = Date.now(); updateCard(ex.id); saveState(); if (state.sound) beep(); } else if (e.key === '-') { e.preventDefault(); ex.count = Math.max(0, ex.count - 1); pushHistory(ex, -1); ex.lastUpdated = Date.now(); updateCard(ex.id); saveState(); } else if (e.key.toLowerCase() === 'e') { e.preventDefault(); document.querySelector(`[data-ex="${ex.id}"] .edit-btn`)?.click(); } else if (e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateExercise(ex); } else if (e.key.toLowerCase() === 'a') { e.preventDefault(); const card = document.querySelector(`[data-ex="${ex.id}"]`); const autoBtn = card?.querySelector('.auto-btn'); const autoMs = card?.querySelector('.auto-ms'); if (autoBtn && autoMs) { toggleAuto(ex, autoBtn, autoMs); saveState(); } } else if (e.key.toLowerCase() === 'r') { e.preventDefault(); ex.count = 0; ex.lastUpdated = Date.now(); updateCard(ex.id); saveState(); } else if (e.key.toLowerCase() === 'f') { e.preventDefault(); finishSessionBtn.click(); } });
+    function init() { state.exercises = state.exercises.map(sanitizeExercise); state.exercises.forEach(ex => { if (ex.autoId) { clearInterval(ex.autoId); ex.autoId = null; } }); saveState(); renderSession(); render(); document.querySelector('#exerciseGrid .card')?.classList.add('selected'); }
+    init();
+    (function selfTests() { console.groupCollapsed('Self-Tests'); try { const bad = sanitizeExercise({ name: undefined, count: '7', target: '10' }); console.assert(bad.name === 'Unbenannt', 'Name wird Unbenannt'); console.assert(bad.count === 7, 'Count wird zu Zahl'); console.assert(bad.target === 10, 'Target wird zu Zahl'); const prev = state.exercises.slice(); state.exercises.push({ id: uid(), name: undefined, count: 0, target: null, sets: [], auto: false }); try { render(); console.log('✅ Render robust bei name: undefined'); } catch (e) { console.error('❌ Render-Fehler', e); } state.exercises = prev; render(); console.log('✅ Tests ok'); } catch (e) { console.error('❌ Self-Tests Fehler', e); } console.groupEnd(); })();
+  </script>
+</body>
+
+</html>
